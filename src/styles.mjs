@@ -1,7 +1,7 @@
 // Line and outline styles.
 //
 // A style is a list of line rules, checked in order against each line's
-// `type`, plus an optional outline drawn around every coloured unit. The
+// `type`, plus an optional outline drawn around every colored unit. The
 // first rule that matches a type decides how that line is drawn.
 //
 //   { match, strokes }  draw the line with each stroke in turn
@@ -76,7 +76,7 @@ export function cullMarginPx(style, z) {
 }
 
 // The default style, Backseat Geologist's: faint contacts so the map reads
-// as colour first, structures on top in dark tones, widths that hold at
+// as color first, structures on top in dark tones, widths that hold at
 // every zoom.
 const FAULT_TYPES = [/fault/, /\bshear zone\b/];
 const FOLD_TYPES = [/anticline|syncline|monocline|antiform|synform|flexure/, /\bfold\b/];
@@ -151,7 +151,7 @@ export const MACROSTRAT_STYLE = {
       strokes: [
         { color: RED, width: x2(VEIN), directedWidth: x2(from(10, VEIN.slice(10), DIRECTED)) },
         // From z10 the stylesheet adds two attachments: `::line`, which sets
-        // only a colour and so draws at Mapnik's default width of 1, and
+        // only a color and so draws at Mapnik's default width of 1, and
         // `::hatch`, short round dashes that read as beads along the vein.
         { color: RED, width: x2([...Array(10).fill(0), 1]) },
         {

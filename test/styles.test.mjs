@@ -4,7 +4,7 @@ import { DEFAULT_STYLE, MACROSTRAT_STYLE, atZoom, byZoom, cullMarginPx, lineRule
 import { renderStackedTileToCanvas } from '../src/render.mjs';
 import { EXTENT, box, mvt } from './helpers/mvt.mjs';
 
-const colour = (style, type) => lineRuleFor(style, type)?.strokes[0].color ?? null;
+const colorOf = (style, type) => lineRuleFor(style, type)?.strokes[0].color ?? null;
 const width = (style, type, z, props = {}) => {
   const stroke = lineRuleFor(style, type).strokes[0];
   return atZoom(props.direction && stroke.directedWidth != null ? stroke.directedWidth : stroke.width, z);
@@ -13,10 +13,10 @@ const width = (style, type, z, props = {}) => {
 test('the default style draws faults and folds under any of their names', () => {
   for (const type of ['fault', 'detachment fault', 'low-angle normal fault', 'strike-slip fault, right lateral offset',
     'reverse fault', 'growth fault', 'overturned thrust fault', 'active fault', 'shear zone']) {
-    assert.equal(colour(DEFAULT_STYLE, type), '#7a1212', type);
+    assert.equal(colorOf(DEFAULT_STYLE, type), '#7a1212', type);
   }
   for (const type of ['anticline', 'fold', 'antiform', 'plunging synform', 'overturned syncline', 'active flexure']) {
-    assert.equal(colour(DEFAULT_STYLE, type), '#5b2d8f', type);
+    assert.equal(colorOf(DEFAULT_STYLE, type), '#5b2d8f', type);
   }
 });
 
@@ -25,22 +25,22 @@ test('the default style hides map marks and draws everything else as a faint con
     assert.equal(lineRuleFor(DEFAULT_STYLE, type), null, type);
   }
   for (const type of ['contact', 'shoreline', 'isopach', 'scratch boundary', undefined]) {
-    assert.equal(colour(DEFAULT_STYLE, type), '#444444', String(type));
+    assert.equal(colorOf(DEFAULT_STYLE, type), '#444444', String(type));
   }
   // 'fold' as a word, not inside another one
-  assert.equal(colour(DEFAULT_STYLE, 'scaffolding'), '#444444');
+  assert.equal(colorOf(DEFAULT_STYLE, 'scaffolding'), '#444444');
 });
 
-test('the Macrostrat preset draws only structures, in its colours', () => {
-  assert.equal(colour(MACROSTRAT_STYLE, 'fault'), '#000000');
-  assert.equal(colour(MACROSTRAT_STYLE, 'detachment fault'), '#000000');
-  assert.equal(colour(MACROSTRAT_STYLE, 'zone'), '#000000');
-  assert.equal(colour(MACROSTRAT_STYLE, 'anticline'), '#F012BE');
-  assert.equal(colour(MACROSTRAT_STYLE, 'antiform'), '#F012BE');
-  assert.equal(colour(MACROSTRAT_STYLE, 'dike'), '#FF4136');
-  assert.equal(colour(MACROSTRAT_STYLE, 'sill'), '#FF4136');
-  assert.equal(colour(MACROSTRAT_STYLE, 'moraine'), '#3498DB');
-  assert.equal(colour(MACROSTRAT_STYLE, 'marker bed'), '#333333');
+test('the Macrostrat preset draws only structures, in its colors', () => {
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'fault'), '#000000');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'detachment fault'), '#000000');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'zone'), '#000000');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'anticline'), '#F012BE');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'antiform'), '#F012BE');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'dike'), '#FF4136');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'sill'), '#FF4136');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'moraine'), '#3498DB');
+  assert.equal(colorOf(MACROSTRAT_STYLE, 'marker bed'), '#333333');
   for (const type of ['contact', 'shoreline', 'map boundary', 'line of section', 'isopach']) {
     assert.equal(lineRuleFor(MACROSTRAT_STYLE, type), null, type);
   }
@@ -81,7 +81,7 @@ test('the cull margin covers the widest stroke, and a miter join\'s spike', () =
 // One unit filling the tile, with a vertical line through x = 2052 units
 // (pixel 256.5) when a type is given. The unit runs 16 units past the tile's
 // edges, as Macrostrat's tiles do, so a unit outline stays out of sight.
-const GREY = [180, 180, 180];
+const GRAY = [180, 180, 180];
 const tileWith = (z, type, x = 2052) => [{
   mvt: mvt([{ name: 'Granitic gneiss', color: '#b4b4b4', ring: box(-16, -16, EXTENT + 16, EXTENT + 16) }],
     type ? [{ type, path: [[x, 0], [x, EXTENT]] }] : []),
@@ -91,7 +91,7 @@ const rowChanges = (canvas, row = 300) => {
   const data = canvas.getContext('2d').getImageData(0, row, 512, 1).data;
   let changed = 0;
   for (let i = 0; i < data.length; i += 4) {
-    if (Math.abs(data[i] - GREY[0]) + Math.abs(data[i + 1] - GREY[1]) + Math.abs(data[i + 2] - GREY[2]) > 30) changed++;
+    if (Math.abs(data[i] - GRAY[0]) + Math.abs(data[i + 1] - GRAY[1]) + Math.abs(data[i + 2] - GRAY[2]) > 30) changed++;
   }
   return changed;
 };
@@ -102,7 +102,7 @@ const draw = (z, type, style, x) => renderStackedTileToCanvas(tileWith(z, type, 
 const ink = (canvas, row = 300) => {
   const data = canvas.getContext('2d').getImageData(0, row, 512, 1).data;
   let sum = 0;
-  for (let i = 0; i < data.length; i += 4) sum += (GREY[0] - data[i]) / GREY[0];
+  for (let i = 0; i < data.length; i += 4) sum += (GRAY[0] - data[i]) / GRAY[0];
   return sum;
 };
 
@@ -128,10 +128,10 @@ test('a wide Macrostrat line just outside the tile still paints what it reaches'
   // 3.5 px past the east edge; at z16 a fault is 8 px wide, so its stroke
   // covers half of the last column.
   const canvas = draw(16, 'fault', MACROSTRAT_STYLE, EXTENT + 28);
-  assert.ok(canvas.getContext('2d').getImageData(511, 300, 1, 1).data[0] < GREY[0] - 40);
+  assert.ok(canvas.getContext('2d').getImageData(511, 300, 1, 1).data[0] < GRAY[0] - 40);
 });
 
-test('the Macrostrat preset outlines units in translucent grey from z12', () => {
+test('the Macrostrat preset outlines units in translucent gray from z12', () => {
   // Two units meeting at x = 2048 units, exactly between pixels 255 and 256.
   const pair = (z) => renderStackedTileToCanvas([{
     mvt: mvt([

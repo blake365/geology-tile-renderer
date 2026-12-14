@@ -17,7 +17,7 @@ const detailed = layer([
   { name: 'water', color: '', ring: RIGHT },
 ]);
 
-test('colourless water cuts out the coarser geology beneath it', () => {
+test('colorless water cuts out the coarser geology beneath it', () => {
   const canvas = renderStackedTileToCanvas([coarse, detailed], { z: 0, x: 0, y: 0 });
   assert.deepEqual(pixel(canvas, 100, 256), [210, 210, 210, 255]);
   assert.equal(pixel(canvas, 400, 256)[3], 0);
@@ -29,7 +29,7 @@ test('coverage counts water as mapped even though it renders transparent', () =>
   assert.equal(coverageFraction([detailed], target), 1);
 });
 
-test('water that carries a colour is painted, not cut', () => {
+test('water that carries a color is painted, not cut', () => {
   const blue = layer([{ name: 'water', color: '#0000ff', ring: FULL }]);
   const canvas = renderStackedTileToCanvas([coarse, blue], { z: 0, x: 0, y: 0 });
   assert.deepEqual(pixel(canvas, 256, 256), [0, 0, 255, 255]);
@@ -50,7 +50,7 @@ test('ancestor water cuts only its own part of a child tile', () => {
   assert.equal(opaqueFraction(east), 1);
 });
 
-test('a unit drawn in Macrostrat\'s stand-in grey is cut like water, not painted grey', () => {
+test('a unit drawn in Macrostrat\'s stand-in gray is cut like water, not painted gray', () => {
   const river = layer([
     { name: 'Granitic gneiss', color: '#d2d2d2', ring: LEFT },
     { name: '', color: '#777777', ring: RIGHT },
@@ -61,7 +61,7 @@ test('a unit drawn in Macrostrat\'s stand-in grey is cut like water, not painted
   assert.equal(coverageFraction([river], { z: 0, x: 0, y: 0 }), 1);
 });
 
-test('any other unit without a colour of its own is cut too', () => {
+test('any other unit without a color of its own is cut too', () => {
   const unnamed = layer([{ name: 'Unmapped', color: '', ring: FULL }]);
   const canvas = renderStackedTileToCanvas([coarse, unnamed], { z: 0, x: 0, y: 0 });
   assert.equal(pixel(canvas, 256, 256)[3], 0);
@@ -73,9 +73,9 @@ test('cutWater: false reproduces the old skip, for diffing against stored tiles'
   assert.deepEqual(pixel(canvas, 400, 256), [8, 157, 89, 255]);
 });
 
-test('cutWater: false paints the grey stand-in as the old renderer did', () => {
+test('cutWater: false paints the gray stand-in as the old renderer did', () => {
   // A diff of stored tiles against this render finds what the cut-outs change:
-  // with nothing underneath, a skipped grey unit would look unchanged.
+  // with nothing underneath, a skipped gray unit would look unchanged.
   const river = layer([{ name: '', color: '#777777', ring: RIGHT }]);
   assert.deepEqual(pixel(renderStackedTileToCanvas([river], { z: 0, x: 0, y: 0, cutWater: false }), 400, 256), [119, 119, 119, 255]);
   assert.equal(pixel(renderStackedTileToCanvas([river], { z: 0, x: 0, y: 0 }), 400, 256)[3], 0);
@@ -104,7 +104,7 @@ test('the cut follows the shoreline, with no coarse fringe under its antialiasin
   const canvas = renderStackedTileToCanvas([coarse, lakeland], { z: 0, x: 0, y: 0 });
   const [r, g, b, a] = pixel(canvas, 187, 256);
   assert.ok(a > 0 && a < 255, `alpha ${a}`);
-  assert.ok(near([r, g, b], [210, 210, 210]), `colour ${[r, g, b]}`);
+  assert.ok(near([r, g, b], [210, 210, 210]), `color ${[r, g, b]}`);
   assert.deepEqual(pixel(canvas, 186, 256), [210, 210, 210, 255]);
 });
 
@@ -154,7 +154,7 @@ test('cutWater: false leaves enclosed holes filled, as before', () => {
   assert.deepEqual(pixel(canvas, 256, 256), [8, 157, 89, 255]);
 });
 
-// A horizontal line through the centre of pixel row 256 (8 tile units a pixel).
+// A horizontal line through the center of pixel row 256 (8 tile units a pixel).
 const ACROSS = [[0, 2052], [EXTENT, 2052]];
 const rowChanges = (canvas, background) => {
   const row = canvas.getContext('2d').getImageData(0, 256, 512, 1).data;

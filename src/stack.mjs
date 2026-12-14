@@ -96,7 +96,7 @@ export function makeUpstreamSource({ template, userAgent, fetch = globalThis.fet
 }
 
 /// Wraps getMvt with a cache of the last `maxEntries` tiles fetched, and one
-/// request per tile at a time however many renders ask for it. Neighbouring
+/// request per tile at a time however many renders ask for it. Neighboring
 /// tiles share every ancestor, so the cache holds most of a stack after the
 /// first few tiles of an area. A failure isn't kept, except "unbuildable",
 /// which won't change on a retry.

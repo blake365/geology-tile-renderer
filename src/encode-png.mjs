@@ -2,10 +2,10 @@
 //
 // The renderer produces 512px RGBA tiles that weigh 300–500 KB at z9–z11
 // because anti-aliased polygon edges spray tens of thousands of blended
-// colours across the image. A 256-colour palette (libimagequant via sharp)
+// colors across the image. A 256-color palette (libimagequant via sharp)
 // brings the same tile to 25–40% of the size and is visually identical on a
-// flat-colour geology map. The one thing that can go wrong is semantic, not
-// cosmetic: two distinct rock units with near-identical colours collapsing
+// flat-color geology map. The one thing that can go wrong is semantic, not
+// cosmetic: two distinct rock units with near-identical colors collapsing
 // into one palette slot, which would erase a boundary. `paletteGuard` checks
 // for exactly that and the encoder falls back to RGBA when it trips.
 
@@ -13,13 +13,13 @@ import sharp from 'sharp';
 
 export const TILE_SIZE = 512;
 
-// A solid colour covering at least this many pixels is treated as a real
+// A solid color covering at least this many pixels is treated as a real
 // polygon rather than an anti-aliasing artefact. 400 px on a 512² tile is a
 // 20×20 blob — small enough to catch thin units, big enough to ignore edges.
 const MIN_POLYGON_PX = 400;
 
-// Two source colours whose channels differ by more than this may not share
-// an output colour, and a polygon's output may not drift further than this
+// Two source colors whose channels differ by more than this may not share
+// an output color, and a polygon's output may not drift further than this
 // from its source. Below 16/255 the eye does not separate the shades anyway.
 const MAX_CHANNEL_GAP = 16;
 
@@ -39,7 +39,7 @@ export async function encodeRgbaTile(rgba, { width = TILE_SIZE, height = TILE_SI
   const base = () => sharp(rgba, { raw: { width, height, channels: 4 } });
 
   const palette = await base()
-    .png({ palette: true, colours: 256, quality: 100, dither: 0, effort: 7, compressionLevel: 9 })
+    .png({ palette: true, colors: 256, quality: 100, dither: 0, effort: 7, compressionLevel: 9 })
     .toBuffer();
 
   const decoded = await sharp(palette).ensureAlpha().raw().toBuffer();
@@ -54,7 +54,7 @@ export async function encodeRgbaTile(rgba, { width = TILE_SIZE, height = TILE_SI
   return { png: rgbaPng, encoding: 'rgba', reason, merges: verdict.merges };
 }
 
-// PNG bytes (any colour type) -> re-encoded PNG, for shrinking tiles that
+// PNG bytes (any color type) -> re-encoded PNG, for shrinking tiles that
 // were stored as RGBA.
 export async function reencodePng(png, { avoidLength = null } = {}) {
   const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -69,7 +69,7 @@ export async function encodeCanvas(canvas, { avoidLength = null } = {}) {
   return encodeRgbaTile(Buffer.from(data.buffer, data.byteOffset, data.byteLength), { width, height, avoidLength });
 }
 
-// True when the PNG's IHDR declares colour type 3 (indexed). Needs only the
+// True when the PNG's IHDR declares color type 3 (indexed). Needs only the
 // first 26 bytes, so a ranged read can answer it without the body.
 export function isPalettePng(bytes) {
   if (bytes.length < 26) return false;
@@ -78,17 +78,17 @@ export function isPalettePng(bytes) {
   return bytes[25] === 3;
 }
 
-// Compares source pixels to the quantised result. Every opaque source colour
+// Compares source pixels to the quantized result. Every opaque source color
 // that covers a polygon's worth of pixels must (a) land within
-// MAX_CHANNEL_GAP of itself and (b) not share its output colour with another
-// polygon colour further than MAX_CHANNEL_GAP away. Returns
-// { ok, reason, merges } where `merges` counts polygon-colour pairs that were
+// MAX_CHANNEL_GAP of itself and (b) not share its output color with another
+// polygon color further than MAX_CHANNEL_GAP away. Returns
+// { ok, reason, merges } where `merges` counts polygon-color pairs that were
 // folded together within tolerance — useful as a health metric.
 export function paletteGuard(src, out) {
   if (src.length !== out.length) {
     return { ok: false, reason: `size mismatch ${src.length} vs ${out.length}`, merges: 0 };
   }
-  // A map tile is long runs of one colour, so both passes deal with a run at a
+  // A map tile is long runs of one color, so both passes deal with a run at a
   // time: a pixel the same as the one before it can't change the answer. Done
   // per pixel, the Map lookups took more of the main thread than drawing did.
   const counts = new Map();
@@ -110,7 +110,7 @@ export function paletteGuard(src, out) {
   for (const [key, n] of counts) if (n >= MIN_POLYGON_PX) polygons.add(key);
   if (polygons.size === 0) return { ok: true, reason: null, merges: 0 };
 
-  // output colour -> set of polygon source colours that map onto it
+  // output color -> set of polygon source colors that map onto it
   const outToSrc = new Map();
   let lastKey = -1;
   let lastOutKey = 0;
@@ -129,7 +129,7 @@ export function paletteGuard(src, out) {
       Math.abs(src[i + 3] - out[i + 3])
     );
     if (drift > MAX_CHANNEL_GAP) {
-      return { ok: false, reason: `polygon colour drifted ${drift}/255`, merges: 0 };
+      return { ok: false, reason: `polygon color drifted ${drift}/255`, merges: 0 };
     }
     let set = outToSrc.get(outKey);
     if (!set) outToSrc.set(outKey, (set = new Set()));
@@ -139,10 +139,10 @@ export function paletteGuard(src, out) {
   let merges = 0;
   for (const set of outToSrc.values()) {
     if (set.size < 2) continue;
-    const colours = [...set];
-    for (let a = 0; a < colours.length; a++) {
-      for (let b = a + 1; b < colours.length; b++) {
-        const gap = channelGap(colours[a], colours[b]);
+    const colors = [...set];
+    for (let a = 0; a < colors.length; a++) {
+      for (let b = a + 1; b < colors.length; b++) {
+        const gap = channelGap(colors[a], colors[b]);
         if (gap > MAX_CHANNEL_GAP) {
           return { ok: false, reason: `merged two units ${gap}/255 apart`, merges };
         }

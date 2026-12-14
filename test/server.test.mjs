@@ -42,7 +42,7 @@ test('a tile is drawn from its stack, finer data over coarser', async () => {
   assert.deepEqual(await pixel(png, 400, 256), [210, 210, 210, 255]);
 });
 
-test('neighbouring tiles share the cached ancestors', async () => {
+test('neighboring tiles share the cached ancestors', async () => {
   fetched = [];
   await fetch(`${base}/5/0/0.png`);
   await fetch(`${base}/5/1/0.png`);

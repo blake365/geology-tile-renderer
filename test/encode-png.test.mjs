@@ -10,14 +10,14 @@ import {
 } from '../src/encode-png.mjs';
 
 // Paints a tile that looks like a geology render: a grid of flat polygons in
-// `colours`, with one-pixel blended seams between them so the encoder sees
+// `colors`, with one-pixel blended seams between them so the encoder sees
 // the same anti-aliasing spray a real tile has.
-function syntheticTile(colours, { cell = 32, size = TILE_SIZE } = {}) {
+function syntheticTile(colors, { cell = 32, size = TILE_SIZE } = {}) {
   const px = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = (y * size + x) * 4;
-      const c = colours[((y / cell | 0) * (size / cell) + (x / cell | 0)) % colours.length];
+      const c = colors[((y / cell | 0) * (size / cell) + (x / cell | 0)) % colors.length];
       const seam = x % cell === 0 || y % cell === 0;
       px[i] = seam ? (c[0] + 255) >> 1 : c[0];
       px[i + 1] = seam ? (c[1] + 255) >> 1 : c[1];
@@ -28,7 +28,7 @@ function syntheticTile(colours, { cell = 32, size = TILE_SIZE } = {}) {
   return px;
 }
 
-function distinctColours(n) {
+function distinctColors(n) {
   const out = [];
   for (let k = 0; k < n; k++) {
     // spread across the cube so no two are within 16 of each other
@@ -37,8 +37,8 @@ function distinctColours(n) {
   return out;
 }
 
-test('a flat-colour tile encodes to a palette PNG that decodes to the same polygons', async () => {
-  const src = syntheticTile(distinctColours(24));
+test('a flat-color tile encodes to a palette PNG that decodes to the same polygons', async () => {
+  const src = syntheticTile(distinctColors(24));
   const { png, encoding, reason } = await encodeRgbaTile(src);
   assert.equal(encoding, 'palette', reason ?? '');
   assert.ok(isPalettePng(png));
@@ -54,7 +54,7 @@ test('a flat-colour tile encodes to a palette PNG that decodes to the same polyg
 });
 
 test('reencodePng accepts an RGBA PNG and returns a palette one', async () => {
-  const src = syntheticTile(distinctColours(8));
+  const src = syntheticTile(distinctColors(8));
   const rgbaPng = await sharp(src, { raw: { width: TILE_SIZE, height: TILE_SIZE, channels: 4 } })
     .png()
     .toBuffer();
@@ -64,7 +64,7 @@ test('reencodePng accepts an RGBA PNG and returns a palette one', async () => {
   assert.ok(isPalettePng(png));
 });
 
-test('the guard rejects two distinct units folded into one colour', () => {
+test('the guard rejects two distinct units folded into one color', () => {
   const a = [200, 40, 40];
   const b = [200, 72, 40]; // 32 apart on green: a different unit
   const src = syntheticTile([a, b]);
@@ -90,7 +90,7 @@ test('the guard tolerates folding two shades of the same unit', () => {
   assert.ok(verdict.merges >= 1);
 });
 
-test('the guard rejects a polygon whose colour drifted', () => {
+test('the guard rejects a polygon whose color drifted', () => {
   const src = syntheticTile([[10, 200, 10]]);
   const out = Buffer.from(src);
   for (let i = 0; i < out.length; i += 4) {
@@ -119,7 +119,7 @@ test('a tile with more real units than palette slots keeps every boundary or fal
   // 320 distinct 16-px-cell polygons cannot all fit in 256 slots. Either
   // libimagequant finds a fit the guard accepts, or the encoder returns RGBA.
   // What may not happen is a palette result that erased a boundary.
-  const src = syntheticTile(distinctColours(320), { cell: 16 });
+  const src = syntheticTile(distinctColors(320), { cell: 16 });
   const { png, encoding } = await encodeRgbaTile(src);
   if (encoding === 'palette') {
     const back = await sharp(png).ensureAlpha().raw().toBuffer();
@@ -130,7 +130,7 @@ test('a tile with more real units than palette slots keeps every boundary or fal
 });
 
 test('isPalettePng needs only the IHDR bytes', async () => {
-  const src = syntheticTile(distinctColours(4));
+  const src = syntheticTile(distinctColors(4));
   const { png } = await encodeRgbaTile(src);
   assert.ok(isPalettePng(png.subarray(0, 33)));
   assert.equal(isPalettePng(png.subarray(0, 20)), false);
@@ -138,7 +138,7 @@ test('isPalettePng needs only the IHDR bytes', async () => {
 });
 
 test('a palette encoding exactly avoidLength bytes long keeps RGBA', async () => {
-  const src = syntheticTile(distinctColours(4));
+  const src = syntheticTile(distinctColors(4));
   const plain = await encodeRgbaTile(src);
   assert.equal(plain.encoding, 'palette');
   const avoided = await encodeRgbaTile(src, { avoidLength: plain.png.length });

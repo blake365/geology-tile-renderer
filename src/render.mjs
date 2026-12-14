@@ -12,28 +12,28 @@ import { DEFAULT_STYLE, atZoom, cullMarginPx, lineRuleFor } from './styles.mjs';
 const TILE_SIZE = 512;
 const MVT_EXTENT = 4096;
 
-// Macrostrat's carto vector tiles stand this grey in for a legend with no
-// colour (`coalesce(l.color, '#777777')` in tile_layers.carto), and its image
+// Macrostrat's carto vector tiles stand this gray in for a legend with no
+// color (`coalesce(l.color, '#777777')` in tile_layers.carto), and its image
 // tiles leave those units out (tile_layers.carto_image_units).
-const MISSING_COLOUR = '#777777';
+const MISSING_COLOR = '#777777';
 
-// A unit Macrostrat ships without a colour of its own: water (an empty
-// colour, e.g. `water`) and units whose legend has none (the grey stand-in,
+// A unit Macrostrat ships without a color of its own: water (an empty
+// color, e.g. `water`) and units whose legend has none (the gray stand-in,
 // e.g. Switzerland's "Gewässer, Seen", the Moab map's nameless river, "Not
 // Mapped", ice). They're mapped, they just have no fill. Skipping them is
 // wrong in a stacked render: the coarser layers underneath show through, so
 // a lake fills with small-scale bedrock that the detailed map says isn't
-// there. Painting the stand-in draws them grey. So each one cuts out what
+// there. Painting the stand-in draws them gray. So each one cuts out what
 // lies beneath it and paints nothing, as Macrostrat's own image tiles show
-// them. The odd rock unit whose legend lacks a colour goes the same way.
+// them. The odd rock unit whose legend lacks a color goes the same way.
 function isUnfilled(properties) {
   const fill = properties.color;
   if (typeof fill !== 'string' || !fill.startsWith('#')) return true;
-  return fill.toLowerCase() === MISSING_COLOUR;
+  return fill.toLowerCase() === MISSING_COLOR;
 }
 
 // MVTs indexed for rendering, keyed by the buffer they came from. A stacked
-// render paints every ancestor from z3 down, and neighbouring tiles share
+// render paints every ancestor from z3 down, and neighboring tiles share
 // those ancestors, so callers that keep their buffers (the server's MVT
 // cache does) index each ancestor once rather than once per tile. An entry
 // goes when its buffer does.
@@ -75,7 +75,7 @@ function indexLayer(layer) {
 // zoom.
 //
 // `cutWater: false` draws unfilled units as the renderer did before the
-// cut-outs: the grey stand-in painted grey, every other colourless unit
+// cut-outs: the gray stand-in painted gray, every other colorless unit
 // skipped. It's for diffing against tiles drawn before the cut-outs, to find
 // which pixels they change.
 function paintMvtForTarget(ctx, mvtBuffer, { srcZ, srcX, srcY, dstZ, dstX, dstY, coverage = false, cutWater = true, style = DEFAULT_STYLE }) {
@@ -131,8 +131,8 @@ function paintMvtForTarget(ctx, mvtBuffer, { srcZ, srcX, srcY, dstZ, dstX, dstY,
       const feature = units.layer.feature(i);
       const fill = feature.properties.color;
       const unfilled = isUnfilled(feature.properties);
-      const greyStandIn = typeof fill === 'string' && fill.toLowerCase() === MISSING_COLOUR;
-      if (unfilled && !cutWater && !coverage && !greyStandIn) continue;
+      const grayStandIn = typeof fill === 'string' && fill.toLowerCase() === MISSING_COLOR;
+      if (unfilled && !cutWater && !coverage && !grayStandIn) continue;
       ctx.beginPath();
       for (const ring of feature.loadGeometry()) {
         if (ring.length === 0) continue;
@@ -307,7 +307,7 @@ export function renderStackedTileToCanvas(layers, { z, x, y, background = null, 
 // to the tile's edge, grown by a pixel so the cut reaches under the
 // shoreline's antialiasing, and the box the set bits lie in. Null when the
 // layer has none. A hole the tile's edge cuts stays a gap: telling a lake on
-// the edge from the open edge of the map would take the neighbouring tiles.
+// the edge from the open edge of the map would take the neighboring tiles.
 // Holes smaller than MIN_HOLE_PX are seams between polygons that don't quite
 // meet, not ground the map leaves out.
 const MIN_HOLE_PX = 4;
@@ -337,7 +337,7 @@ function enclosedHoleMask(mvtBuffer, ownCoverage = null) {
   //
   // A partly covered pixel counts as mapped, so a channel narrower than a
   // pixel doesn't join a hole to the edge. That's deliberate. The seams
-  // between neighbouring polygons are partly covered too, and letting the
+  // between neighboring polygons are partly covered too, and letting the
   // flood through them cut along seams wherever a hole is near (on a sample of
   // real tiles, up to 5% of a z6 tile instead of 0.5%), leaving the
   // part-transparent hairlines Macrostrat's own PNGs have. And a lake's

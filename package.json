@@ -1,0 +1,36 @@
+{
+  "name": "geology-tile-renderer",
+  "version": "0.1.0",
+  "description": "Draws geologic map vector tiles (Macrostrat's carto layer) as styled PNG map tiles",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:blake365/geology-tile-renderer",
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./render": "./src/render.mjs",
+    "./encode-png": "./src/encode-png.mjs",
+    "./stack": "./src/stack.mjs",
+    "./server": "./src/server.mjs"
+  },
+  "bin": {
+    "geology-tile-render": "bin/render-tile.mjs"
+  },
+  "files": [
+    "src",
+    "bin"
+  ],
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/render.test.mjs test/encode-png.test.mjs test/stack.test.mjs test/server.test.mjs"
+  },
+  "engines": {
+    "node": ">=20.10"
+  },
+  "dependencies": {
+    "@mapbox/vector-tile": "^2.0.4",
+    "@napi-rs/canvas": "^0.1.100",
+    "pbf": "^4.0.1",
+    "sharp": "^0.34.5"
+  }
+}

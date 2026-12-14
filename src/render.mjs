@@ -1,58 +1,16 @@
 // MVT -> PNG renderer for Macrostrat's `carto` layer.
 // Polygons in the `units` layer carry their fill color inline (the `color`
-// property is a hex string). The `lines` layer carries fault/contact lines.
+// property is a hex string). The `lines` layer carries fault/contact lines,
+// each with a `type`; styles.mjs says how each type is drawn.
 
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { createCanvas } from '@napi-rs/canvas';
 import { encodeCanvas } from './encode-png.mjs';
+import { DEFAULT_STYLE, atZoom, cullMarginPx, lineRuleFor } from './styles.mjs';
 
 const TILE_SIZE = 512;
 const MVT_EXTENT = 4096;
-
-// Unit edges, and anything we have no style for.
-const FAINT_LINE = { color: '#444444', width: 0.5 };
-
-// Loosely mirrors Macrostrat's published symbology. The data carries the type
-// inline but not the style, so this is our local opinion. Widths and dash
-// lengths are tile pixels. Null means the line isn't drawn.
-//
-// Since Macrostrat's compilation build (2026-11) the lines layer carries every
-// contact between map units, not just structures. Macrostrat's image tiles
-// draw those in solid black; we keep them faint so the map reads as fills
-// with structures on top.
-const FAULT = { color: '#7a1212', width: 1.0 };
-const FOLD = { color: '#5b2d8f', width: 0.8 };
-const INTRUSION = { color: '#6b4423', width: 0.6 };
-const LINE_STYLES = new Map([
-  ['fault', FAULT],
-  ['normal fault', FAULT],
-  ['thrust fault', FAULT],
-  ['strike-slip fault', FAULT],
-  ['anticline', FOLD],
-  ['syncline', FOLD],
-  ['monocline', FOLD],
-  ['dike', INTRUSION],
-  ['vein', INTRUSION],
-  ['moraine', { color: '#2c6e9b', width: 1.0, dash: [1, 3] }],
-  ['lineament', { color: '#444444', width: 0.6, dash: [10, 4, 2, 4] }],
-  ['contact', FAINT_LINE],
-  ['internal contact', FAINT_LINE],
-  ['map unit line', FAINT_LINE],
-  ['shoreline', FAINT_LINE],
-  // Where the source map ends and where its cross-section runs: marks on the
-  // map, not features of the ground. Macrostrat's web map hides them too. The
-  // Geological Survey of Japan's 1:50,000 sheets name them 'map frame' and
-  // 'cross-section'.
-  ['map boundary', null],
-  ['line of section', null],
-  ['map frame', null],
-  ['cross-section', null],
-]);
-
-function strokeStyleForLineType(type) {
-  return LINE_STYLES.has(type) ? LINE_STYLES.get(type) : FAINT_LINE;
-}
 
 // Macrostrat's carto vector tiles stand this grey in for a legend with no
 // colour (`coalesce(l.color, '#777777')` in tile_layers.carto), and its image
@@ -73,13 +31,6 @@ function isUnfilled(properties) {
   if (typeof fill !== 'string' || !fill.startsWith('#')) return true;
   return fill.toLowerCase() === MISSING_COLOUR;
 }
-
-// How far outside the target a feature's bounding box can reach and still put
-// a pixel on it, in tile pixels: half the widest stroke (round caps and joins
-// reach no further; a miter join would) plus a pixel of antialiasing, doubled
-// for slack. Taken from the styles so a wider line can't outgrow it.
-const WIDEST_STROKE_PX = Math.max(FAINT_LINE.width, ...[...LINE_STYLES.values()].filter(Boolean).map((s) => s.width));
-const CULL_MARGIN_PX = 2 * (WIDEST_STROKE_PX / 2 + 1);
 
 // MVTs indexed for rendering, keyed by the buffer they came from. A stacked
 // render paints every ancestor from z3 down, and neighbouring tiles share
@@ -120,11 +71,14 @@ function indexLayer(layer) {
 // solid black and skips lines: the result answers "how much of this footprint
 // does the source map?" rather than "what does the tile look like?".
 //
+// `style` (styles.mjs) draws the lines and any unit outlines, at the target's
+// zoom.
+//
 // `cutWater: false` draws unfilled units as the renderer did before the
 // cut-outs: the grey stand-in painted grey, every other colourless unit
 // skipped. It's for diffing against tiles drawn before the cut-outs, to find
 // which pixels they change.
-function paintMvtForTarget(ctx, mvtBuffer, { srcZ, srcX, srcY, dstZ, dstX, dstY, coverage = false, cutWater = true }) {
+function paintMvtForTarget(ctx, mvtBuffer, { srcZ, srcX, srcY, dstZ, dstX, dstY, coverage = false, cutWater = true, style = DEFAULT_STYLE }) {
   if (!mvtBuffer || mvtBuffer.length === 0) return;
   if (dstZ < srcZ) {
     throw new Error(`source z${srcZ} is below target z${dstZ} — sources must be ancestors`);
@@ -149,13 +103,27 @@ function paintMvtForTarget(ctx, mvtBuffer, { srcZ, srcX, srcY, dstZ, dstX, dstY,
   ctx.translate(-subX * subExtent, -subY * subExtent);
 
   const { units, lines } = indexMvt(mvtBuffer);
-  const margin = CULL_MARGIN_PX / subScale;
+  const margin = cullMarginPx(style, dstZ) / subScale;
   const minX = subX * subExtent - margin;
   const minY = subY * subExtent - margin;
   const maxX = (subX + 1) * subExtent + margin;
   const maxY = (subY + 1) * subExtent + margin;
   const misses = (boxes, i) =>
     boxes[i * 4 + 2] < minX || boxes[i * 4] > maxX || boxes[i * 4 + 3] < minY || boxes[i * 4 + 1] > maxY;
+
+  // Widths in a style are tile pixels; the ctx.scale above would multiply
+  // them by subScale, so they're divided by it.
+  const outline = coverage ? null : style.unitOutline;
+  const outlineWidth = outline ? atZoom(outline.width, dstZ) : 0;
+  if (outlineWidth > 0) {
+    ctx.strokeStyle = outline.color;
+    ctx.lineWidth = outlineWidth / subScale;
+    ctx.lineCap = outline.cap ?? style.cap ?? 'round';
+    ctx.lineJoin = outline.join ?? style.join ?? 'round';
+    ctx.miterLimit = style.miterLimit ?? 10;
+    ctx.setLineDash([]);
+  }
+  const outlineOpacity = outline ? atZoom(outline.opacity ?? 1, dstZ) : 1;
 
   if (units) {
     for (let i = 0; i < units.layer.length; i++) {
@@ -188,34 +156,52 @@ function paintMvtForTarget(ctx, mvtBuffer, { srcZ, srcX, srcY, dstZ, dstX, dstY,
       } else {
         ctx.fillStyle = fill;
         ctx.fill('evenodd');
+        // Mapnik strokes each unit straight after filling it, so the next
+        // unit's fill covers this one's outline on its side of a shared edge.
+        if (outlineWidth > 0) {
+          ctx.globalAlpha = outlineOpacity;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
       }
     }
   }
 
   if (lines && !coverage) {
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    // Line widths are in user-space units; the ctx.scale above multiplies
-    // them by subScale, which would make lines absurdly thick at high zooms.
-    // Counteract by dividing the configured width.
+    ctx.miterLimit = style.miterLimit ?? 10;
     for (let i = 0; i < lines.layer.length; i++) {
       if (misses(lines.boxes, i)) continue;
       const feature = lines.layer.feature(i);
-      const style = strokeStyleForLineType(feature.properties.type);
-      if (!style) continue;
-      ctx.strokeStyle = style.color;
-      ctx.lineWidth = style.width / subScale;
-      ctx.setLineDash(style.dash ? style.dash.map((d) => d / subScale) : []);
-      ctx.beginPath();
-      for (const line of feature.loadGeometry()) {
-        if (line.length === 0) continue;
-        ctx.moveTo(line[0].x, line[0].y);
-        for (let j = 1; j < line.length; j++) {
-          ctx.lineTo(line[j].x, line[j].y);
+      const rule = lineRuleFor(style, feature.properties.type);
+      if (!rule) continue;
+      const { direction } = feature.properties;
+      const directed = direction != null && direction !== '';
+      let traced = false;
+      for (const stroke of rule.strokes) {
+        const width = atZoom(directed && stroke.directedWidth != null ? stroke.directedWidth : stroke.width, dstZ);
+        if (!(width > 0)) continue;
+        if (!traced) {
+          ctx.beginPath();
+          for (const line of feature.loadGeometry()) {
+            if (line.length === 0) continue;
+            ctx.moveTo(line[0].x, line[0].y);
+            for (let j = 1; j < line.length; j++) {
+              ctx.lineTo(line[j].x, line[j].y);
+            }
+          }
+          traced = true;
         }
+        const dash = atZoom(stroke.dash, dstZ);
+        ctx.strokeStyle = stroke.color;
+        ctx.globalAlpha = atZoom(stroke.opacity ?? 1, dstZ);
+        ctx.lineWidth = width / subScale;
+        ctx.lineCap = stroke.cap ?? style.cap ?? 'round';
+        ctx.lineJoin = stroke.join ?? style.join ?? 'round';
+        ctx.setLineDash(dash ? dash.map((d) => d / subScale) : []);
+        ctx.stroke();
       }
-      ctx.stroke();
     }
+    ctx.globalAlpha = 1;
   }
 
   ctx.restore();
@@ -234,11 +220,12 @@ function makeCanvas(background) {
 // Render the MVT into a canvas. Default background is transparent so that
 // areas not covered by a polygon (oceans, mapping gaps) let the basemap show
 // through — matching what Macrostrat's own PNG renderer does. Pass an explicit
-// `background` (e.g. '#f3efe6') to opt into an opaque fill.
-export function renderTileToCanvas(mvtBuffer, { background = null } = {}) {
+// `background` (e.g. '#f3efe6') to opt into an opaque fill. `z` is the tile's
+// zoom, for a style whose widths change with zoom.
+export function renderTileToCanvas(mvtBuffer, { z = 0, background = null, style = DEFAULT_STYLE } = {}) {
   const canvas = makeCanvas(background);
   paintMvtForTarget(canvas.getContext('2d'), mvtBuffer, {
-    srcZ: 0, srcX: 0, srcY: 0, dstZ: 0, dstX: 0, dstY: 0,
+    srcZ: z, srcX: 0, srcY: 0, dstZ: z, dstX: 0, dstY: 0, style,
   });
   return canvas;
 }
@@ -260,7 +247,7 @@ export async function renderTile(mvtBuffer, opts) {
 // Both parent and child must use the same TMS scheme. Returns a canvas.
 export function renderChildTileFromParent(
   mvtBuffer,
-  { parentZ, parentX, parentY, childZ, childX, childY, background = null }
+  { parentZ, parentX, parentY, childZ, childX, childY, background = null, style = DEFAULT_STYLE }
 ) {
   if (childZ <= parentZ) {
     throw new Error(`childZ (${childZ}) must be greater than parentZ (${parentZ})`);
@@ -269,6 +256,7 @@ export function renderChildTileFromParent(
   paintMvtForTarget(canvas.getContext('2d'), mvtBuffer, {
     srcZ: parentZ, srcX: parentX, srcY: parentY,
     dstZ: childZ, dstX: childX, dstY: childY,
+    style,
   });
   return canvas;
 }
@@ -282,12 +270,13 @@ export async function renderChildTile(mvtBuffer, params) {
 // exactly where the finer source has features and the coarse data stays
 // visible everywhere else — "best available everywhere". `layers` is an
 // array of { mvt, z, x, y } ordered coarsest -> finest; entries may include
-// the target tile itself. Returns a canvas.
+// the target tile itself. `style` is one of styles.mjs's, DEFAULT_STYLE when
+// left out. Returns a canvas.
 //
 // Before each layer paints, the holes its map surrounds (enclosedHoleMask)
 // are cleared of what the coarser layers drew. `cutWater: false` skips that
 // along with the unfilled cut-out.
-export function renderStackedTileToCanvas(layers, { z, x, y, background = null, cutWater = true }) {
+export function renderStackedTileToCanvas(layers, { z, x, y, background = null, cutWater = true, style = DEFAULT_STYLE }) {
   const canvas = makeCanvas(background);
   const ctx = canvas.getContext('2d');
   let painted = false;
@@ -298,6 +287,7 @@ export function renderStackedTileToCanvas(layers, { z, x, y, background = null, 
       srcZ: layer.z, srcX: layer.x, srcY: layer.y,
       dstZ: z, dstX: x, dstY: y,
       cutWater,
+      style,
     });
     painted = true;
   }

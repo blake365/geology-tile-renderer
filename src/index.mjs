@@ -26,4 +26,5 @@ export {
   ANCESTOR_FLOOR,
   MAX_SOURCE_ZOOM,
 } from './stack.mjs';
+export { DEFAULT_STYLE, MACROSTRAT_STYLE, STYLES, byZoom, atZoom, lineRuleFor } from './styles.mjs';
 export { createTileServer, DEFAULT_UPSTREAM, DEFAULT_USER_AGENT } from './server.mjs';

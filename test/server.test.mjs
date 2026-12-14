@@ -76,6 +76,22 @@ test('an upstream failure is a 502', async () => {
   }
 });
 
+test('?style= picks a style for one request, and an unknown one is a 400', async () => {
+  const plain = await fetch(`${base}/4/0/0.png`);
+  assert.equal(plain.headers.get('x-tile-style'), 'default');
+  await plain.arrayBuffer();
+  const macrostrat = await fetch(`${base}/4/0/0.png?style=macrostrat`);
+  assert.equal(macrostrat.status, 200);
+  assert.equal(macrostrat.headers.get('x-tile-style'), 'macrostrat');
+  await macrostrat.arrayBuffer();
+  for (const name of ['mapnik', 'toString', '__proto__']) {
+    const res = await fetch(`${base}/4/0/0.png?style=${name}`);
+    assert.equal(res.status, 400, name);
+    await res.arrayBuffer();
+  }
+  assert.throws(() => createTileServer({ getMvt, style: 'mapnik' }), /unknown style/);
+});
+
 test('HEAD answers the headers without a body, and /health says ok', async () => {
   const head = await fetch(`${base}/4/0/0.png`, { method: 'HEAD' });
   assert.equal(head.status, 200);

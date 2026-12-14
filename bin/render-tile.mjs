@@ -8,6 +8,7 @@
 // Flags:
 //   --out=<dir>          where PNGs go (default ./out)
 //   --upstream=<url>     vector tiles to draw from, with {z}/{x}/{y} (default Macrostrat's carto)
+//   --style=<name>       default or macrostrat (default: default)
 //   --compare[=<url>]    also fetch this PNG of each tile (default Macrostrat's own render) and
 //                        write <z>-<x>-<y>.compare.png with the two side by side
 
@@ -18,6 +19,7 @@ import { renderStackedTileToCanvas } from '../src/render.mjs';
 import { encodeCanvas, TILE_SIZE } from '../src/encode-png.mjs';
 import { buildStack, cachedSource, makeUpstreamSource } from '../src/stack.mjs';
 import { DEFAULT_UPSTREAM, DEFAULT_USER_AGENT } from '../src/server.mjs';
+import { STYLES } from '../src/styles.mjs';
 
 const DEFAULT_COMPARE = 'https://tiles.macrostrat.org/carto/{z}/{x}/{y}.png';
 
@@ -29,7 +31,12 @@ for (const arg of process.argv.slice(2)) {
   else tiles.push(arg);
 }
 if (tiles.length === 0) {
-  console.error('usage: render-tile.mjs z/x/y [z/x/y ...] [--out=dir] [--upstream=url] [--compare[=url]]');
+  console.error('usage: render-tile.mjs z/x/y [z/x/y ...] [--out=dir] [--upstream=url] [--style=name] [--compare[=url]]');
+  process.exit(2);
+}
+const styleName = typeof flags.style === 'string' ? flags.style : 'default';
+if (!Object.hasOwn(STYLES, styleName)) {
+  console.error(`unknown style ${styleName}; expected one of ${Object.keys(STYLES).join(', ')}`);
   process.exit(2);
 }
 const outDir = typeof flags.out === 'string' ? flags.out : 'out';
@@ -50,7 +57,7 @@ for (const spec of tiles) {
   const [z, x, y] = parts;
   const name = `${z}-${x}-${y}`;
   const layers = await buildStack({ z, x, y }, getMvt);
-  const canvas = renderStackedTileToCanvas(layers, { z, x, y });
+  const canvas = renderStackedTileToCanvas(layers, { z, x, y, style: STYLES[styleName] });
   const { png, encoding } = await encodeCanvas(canvas);
   writeFileSync(join(outDir, `${name}.png`), png);
   console.log(`${spec}: ${png.length} B ${encoding}, drawn from z${layers.map((l) => l.z).join(',') || ' nothing'}`);
@@ -71,7 +78,7 @@ for (const spec of tiles) {
     ctx.fillRect(0, 0, sheet.width, sheet.height);
     ctx.fillStyle = '#000000';
     ctx.font = '16px sans-serif';
-    ctx.fillText(`${spec}: geology-tile-renderer`, 6, 21);
+    ctx.fillText(`${spec}: geology-tile-renderer, ${styleName} style`, 6, 21);
     ctx.fillText(new URL(url).host, TILE_SIZE + gap + 6, 21);
     ctx.drawImage(canvas, 0, header);
     ctx.drawImage(theirs, TILE_SIZE + gap, header, TILE_SIZE, TILE_SIZE);
